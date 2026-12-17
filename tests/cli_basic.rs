@@ -3105,9 +3105,9 @@ fn test_chinese_adrive_root_config_and_raw_api_describe_are_localized() {
     assert_adrive_metadata_localized(
         &root,
         &[
-            "ADrive CLI 文件工作流、分享链接、文档 Chunk API 与 Agent 工具",
+            "ADrive CLI 文件工作流、分享链接、文件/文档 Chunk/收藏 API 与 Agent 工具",
             "支持 URI 和显式选择器的文件管理及分享工作流",
-            "文档片段 API 操作",
+            "文件、文档片段与收藏 API 操作",
         ],
         &["high-level file operations", "File management operations"],
         "ve-adrive root",
@@ -4913,8 +4913,8 @@ fn test_adrive_capabilities_schema_matches_agent_contract() {
         .as_array()
         .expect("groups")
         .iter()
-        .any(|group| group["layer"] == "low_level" && group["command_count"] == 3));
-    // [Review Fix #HelpLayers] File and Chunk APIs are implemented; raw instance passthrough remains unavailable.
+        .any(|group| group["layer"] == "low_level" && group["command_count"] == 6));
+    // [Review Fix #HelpLayers] File, Chunk, and Favorite APIs are implemented; raw instance passthrough remains unavailable.
     let low_level: Vec<_> = capabilities
         .iter()
         .filter(|cap| cap["layer"] == "low-level")
@@ -4925,7 +4925,10 @@ fn test_adrive_capabilities_schema_matches_agent_contract() {
         [
             "ve-adrive file set-meta",
             "ve-adrive chunk search",
-            "ve-adrive chunk read"
+            "ve-adrive chunk read",
+            "ve-adrive favorite add",
+            "ve-adrive favorite remove",
+            "ve-adrive favorite search"
         ]
     );
     assert!(!capabilities.iter().any(|cap| cap["command"]

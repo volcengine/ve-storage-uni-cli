@@ -175,10 +175,16 @@ def check_discovery_layers(binary, root):
     assert success(invoke(binary, root, ["share", "--describe"]))["layer"] == "high-level"
     full = success(invoke(binary, root, ["capabilities", "--view", "full"]))
     assert "chunk" not in full["high_level_semantics"]
-    assert any(group["layer"] == "low_level" and group["command_count"] == 3 for group in full["groups"])
+    assert any(group["layer"] == "low_level" and group["command_count"] == 6 for group in full["groups"])
     low = success(invoke(binary, root, ["capabilities", "--view", "full", "--layer", "low_level"]))
     assert {row["command"] for row in low["capabilities"]} == {
-        "ve-adrive file set-meta", "ve-adrive chunk search", "ve-adrive chunk read"}
+        "ve-adrive file set-meta",
+        "ve-adrive chunk search",
+        "ve-adrive chunk read",
+        "ve-adrive favorite add",
+        "ve-adrive favorite remove",
+        "ve-adrive favorite search",
+    }
     for action in ([], ["search"], ["read"]):
         assert success(invoke(binary, root, ["chunk", *action, "--describe"]))["layer"] == "low-level"
     checks = success(invoke(binary, root, ["doctor", "--check", "principles"]))["checks"]

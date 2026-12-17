@@ -17,6 +17,8 @@
 pub mod auth;
 pub mod chunk;
 pub mod client;
+pub mod endpoint;
+pub mod favorite;
 pub mod metadata;
 pub mod oauth;
 pub mod rate_limiter;

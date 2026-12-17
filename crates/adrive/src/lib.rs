@@ -20,6 +20,7 @@ pub const CLI_VERSION: &str = env!("CARGO_PKG_VERSION");
 mod chunk_metadata;
 pub mod cli;
 pub mod domain;
+mod favorite_metadata;
 mod file_metadata;
 pub mod handler;
 pub mod registry;

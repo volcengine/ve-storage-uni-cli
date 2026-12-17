@@ -16,6 +16,7 @@
 
 pub mod auth;
 pub mod chunk;
+pub mod favorite;
 pub mod file;
 pub mod high_level;
 pub mod meta;
@@ -29,6 +30,13 @@ const ADRIVE_EXAMPLE_PREFIX_ENV: &str = "VE_STORAGE_UNI_ADRIVE_EXAMPLE_PREFIX";
 
 #[derive(Debug, Subcommand)]
 pub enum ADriveCommand {
+    /// Experimental one-shot storage CLI recommendations (never executes commands)
+    #[command(
+        long_about = tos_core::ask::cli::ASK_HELP_OVERVIEW,
+        after_help = tos_core::ask::cli::question_help_examples("ve-adrive-cli"),
+        override_usage = tos_core::ask::cli::question_help_usage("ve-adrive-cli")
+    )]
+    Ask(tos_core::ask::cli::AskArgs),
     // ─── High-Level Commands ───────────────────────────────
     /// Copy local files, ADrive files, or folders
     Cp(high_level::CpArgs),
@@ -65,6 +73,8 @@ pub enum ADriveCommand {
     File(file::FileCommand),
     /// Search and read document chunks
     Chunk(chunk::ChunkCommand),
+    /// Manage and search user favorites
+    Favorite(favorite::FavoriteCommand),
 
     // ─── Meta / Utilities ───────────────────────────────────
     /// Discover CLI capabilities
@@ -93,6 +103,7 @@ pub enum ADriveCommand {
 /// Stable, debug-syntax-free command path used by error envelopes.
 pub fn command_path(command: &ADriveCommand) -> String {
     let suffix: &str = match command {
+        ADriveCommand::Ask(_) => "ask",
         ADriveCommand::File(group) => {
             return group
                 .action
@@ -127,6 +138,13 @@ pub fn command_path(command: &ADriveCommand) -> String {
                 .as_ref()
                 .map(|action| format!("ve-adrive share {}", action.name()))
                 .unwrap_or_else(|| "ve-adrive share".into())
+        }
+        ADriveCommand::Favorite(group) => {
+            return group
+                .action
+                .as_ref()
+                .map(|action| format!("ve-adrive favorite {}", action.name()))
+                .unwrap_or_else(|| "ve-adrive favorite".into())
         }
         // Meta
         ADriveCommand::Capabilities(_) => "capabilities",
@@ -202,8 +220,10 @@ High-Level Commands:
 Low-Level Commands:
   file          File core APIs
   chunk         Search and read document chunks
+  favorite      Manage and search user favorites
 
 Capabilities / Utilities:
+  ask           Experimental storage CLI recommendations (never executes commands)
   capabilities  Discover CLI capabilities
   api           Inspect API metadata
   config        Configuration management
@@ -324,11 +344,13 @@ mod tests {
         let help = grouped_help_text();
         let (high_level, remaining) = help.split_once("Low-Level Commands:").unwrap();
         assert!(high_level.contains("  share         Manage and receive share links"));
+        assert!(!high_level.contains("  favorite "));
         assert!(!high_level.contains("chunk search"));
         assert!(!high_level.contains("share create"));
         let low_level = remaining.split("Capabilities / Utilities:").next().unwrap();
         assert!(low_level.contains("  file          File core APIs"));
         assert!(low_level.contains("  chunk         Search and read document chunks"));
+        assert!(low_level.contains("  favorite      Manage and search user favorites"));
         assert!(!help.contains("Document Chunks:"));
         assert!(!help.contains("Share Links:"));
     }

@@ -48,6 +48,7 @@ use super::token_manager::OAuthTokenManager;
 use super::types::*;
 
 mod chunk;
+mod favorite;
 mod share;
 
 type HmacSha256 = Hmac<Sha256>;
@@ -1279,6 +1280,51 @@ impl Client {
                     Vec::new()
                 };
                 self.check_status(status, &headers, &body, &redaction_context)?;
+                Ok(Self::build_response_info(status, &headers))
+            },
+        )
+        .await
+    }
+
+    async fn do_json_exact_no_content<Req>(
+        &self,
+        method: Method,
+        path: &str,
+        body: &Req,
+    ) -> Result<ResponseInfo>
+    where
+        Req: Serialize + ?Sized,
+    {
+        let body_bytes = serde_json::to_vec(body)?;
+        self.send_request_with_consumer_and_retry_safety(
+            method,
+            path,
+            None,
+            HeaderMap::new(),
+            Some(body_bytes),
+            Some("application/json"),
+            None,
+            RetrySafety::MethodDefault,
+            |applied| async move {
+                let AppliedResponse {
+                    response,
+                    redaction_context,
+                    ..
+                } = applied;
+                let status = response.status().as_u16();
+                let headers = response.headers().clone();
+                let body = read_limited_response_body(response).await?;
+                self.check_status(status, &headers, &body, &redaction_context)?;
+                if status != StatusCode::NO_CONTENT.as_u16() {
+                    return Err(Error::InvalidResponse(format!(
+                        "expected HTTP 204 No Content, got HTTP {status}"
+                    )));
+                }
+                if !body.is_empty() {
+                    return Err(Error::InvalidResponse(
+                        "expected empty response body for HTTP 204".to_string(),
+                    ));
+                }
                 Ok(Self::build_response_info(status, &headers))
             },
         )
@@ -4157,7 +4203,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(directory);
     }
 
-    fn oauth_manager(
+    pub(super) fn oauth_manager(
         auth_endpoint: &str,
         access_token: &str,
         refresh_token: &str,

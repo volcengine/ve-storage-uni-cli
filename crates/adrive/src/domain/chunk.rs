@@ -3,6 +3,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::client::{Error, HasResponseInfo, Result};
+pub(crate) use super::endpoint::{
+    instance_business_endpoint as instance_endpoint, validate_component,
+};
 use super::types::ResponseInfo;
 
 #[derive(Debug, Serialize)]
@@ -93,39 +96,6 @@ impl ReadChunkInput {
             )),
         }
     }
-}
-
-pub(crate) fn validate_component(value: &str, label: &str) -> Result<()> {
-    if value.is_empty()
-        || matches!(value, "." | "..")
-        || value
-            .chars()
-            .any(|c| c.is_whitespace() || c.is_control() || "/\\%?#:@".contains(c))
-    {
-        return Err(Error::Client(format!(
-            "{label} must be a nonempty ID path segment"
-        )));
-    }
-    Ok(())
-}
-
-pub(crate) fn instance_endpoint(endpoint: &str, instance: &str) -> Result<String> {
-    validate_component(instance, "InstanceId")?;
-    let mut url = reqwest::Url::parse(endpoint)
-        .map_err(|_| Error::Client("invalid Chunk resource endpoint".into()))?;
-    let host = url.host_str().unwrap_or_default();
-    if host == "idsapi.volces.com" {
-        url.set_host(Some(&format!("{instance}.idsapi.volces.com")))
-            .map_err(|_| Error::Client("invalid instance resource host".into()))?;
-    } else if let Some(configured_instance) = host.strip_suffix(".idsapi.volces.com") {
-        if configured_instance != instance {
-            return Err(Error::Client(
-                "Chunk endpoint belongs to a different Instance".into(),
-            ));
-        }
-    }
-    // 自定义接入地址保持原样；实例身份仍由每次请求的 OAuth scope 校验。
-    Ok(url.to_string().trim_end_matches('/').to_string())
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 ---
 name: ve-adrive-cli
-description: Use when managing Volcengine A-Drive resources with ve-adrive-cli, including authentication, Space and file operations, share links, and searching or reading document chunks in an IDS Space for citation-grounded RAG answers.
+description: Use when managing Volcengine A-Drive resources with ve-adrive-cli, including authentication, Space and file operations, share links, user favorites, and searching or reading document chunks in an IDS Space for citation-grounded RAG answers.
 ---
 
 # ve-adrive-cli
@@ -84,6 +84,7 @@ Read [Safety](references/safety.md) before making changes or sharing URLs.
 |-----------------------------|---------------------------------------------|-----------------------------------------------------------------|
 | Inspect or locate resources | `ls`, `stat`, then `find`/`du` if supported | Exact target, metadata, and listing completeness                |
 | Answer from Space documents | `chunk search`, then `chunk read` if needed | Matching text and exact `FilePath#ChunkOrdinal` citations |
+| Manage user favorites       | `favorite add`, `favorite remove`, `favorite search` | HTTP 204 acknowledgement (`add`/`remove`) or `{items, next_marker}` (`search`) |
 | Upload, download, or copy   | `cp --help`, then a concrete dry-run        | Destination metadata or local file verification                 |
 | Reconcile a directory       | `sync --help` and a dry-run                 | Planned versus completed transfers; deletion count if requested |
 | Remove or move resources    | Exact source/target and command contract    | Remaining source/target state, including failed items           |
@@ -92,6 +93,12 @@ Read [Safety](references/safety.md) before making changes or sharing URLs.
 Use the installed version's help and structured contract as the authority. If a flag or command is missing, inspect its
 help and report the version mismatch; do not guess equivalent flags or automatically change authentication modes. Keep
 the same executable, profile, endpoint, and authentication mode throughout the task unless the user requests a change.
+
+Use each command's help for applicable shared options. Local capability discovery,
+completion and Skill metadata do not use storage profiles, authentication or network
+overrides. ADrive `auth` keeps its own mode and stores; its login can use an endpoint
+fallback. `doctor --describe` / `doctor --dry-run` do not inspect authentication or run
+live probes. `skill export --describe` never writes export files.
 
 ```bash
 ve-adrive-cli cp --help
@@ -108,11 +115,19 @@ that session's domain-qualified entry point when requesting an export.
 
 ## Discovery
 
-Root help groups `share` under High-Level Commands and `chunk` under Low-Level
-Commands. Use `share --help` or `chunk --help` to discover their actions.
-`capabilities --layer high_level` includes sharing workflows; `--layer low_level`
-selects the implemented Chunk APIs. Exported Chunk skills use the `adrive-chunk`
+Root help groups `share` under High-Level Commands and `file`, `chunk`, and `favorite` under
+Low-Level Commands. Use `share --help`, `favorite --help`, or `chunk --help` to discover their
+actions. `capabilities --layer high_level` includes sharing workflows; `--layer low_level` selects
+the implemented File, Chunk, and Favorite APIs. Exported Favorite skills use the `adrive-favorite`
+domain (`ve_adrive_favorite_add` / `ve_adrive_favorite_remove` / `ve_adrive_favorite_search`);
+exported Chunk skills use the `adrive-chunk`
 domain and retain their existing `ve_adrive_chunk_search` / `ve_adrive_chunk_read` names.
+
+For `favorite`:
+- Requires `--auth-mode oauth` and `file:preview` permission; uses canonical V2 routes (`/v2/favorite/add`, `/v2/favorite/remove`, `/v2/favorite/search`) on the instance subdomain.
+- Accepts ID-only `adrive://<instance>/<space>/<path>` or explicit `--instance`/`--space`/`--path` (`add`/`remove`) and `adrive://<instance>/<space>[/]` or `--instance`/`--space` (`search`). Paths are relative without a leading `/`; folders must end with `/`.
+- Use `--name` (up to 100 Unicode characters) to filter by name; global `--query` remains a JMESPath output filter.
+- `add`/`remove` return an acknowledgement on HTTP 204 without fabricating immediate `Starred` visibility; search/ListFiles visibility may lag briefly. Pass `next_marker` back unchanged via `--marker` until it is empty.
 
 Start read-only. Resolve and verify the executable first, then inspect the selected Profile. Keep full capability
 discovery conditional because its compact JSON output is large; use it only when command support is uncertain:

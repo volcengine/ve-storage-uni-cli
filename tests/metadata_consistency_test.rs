@@ -33,6 +33,9 @@ fn adrive_root_help_lists_namespaces_under_their_command_layers() {
         assert!(high_level
             .lines()
             .any(|line| line.trim_start().starts_with("share ")));
+        assert!(!high_level
+            .lines()
+            .any(|line| line.trim_start().starts_with("favorite ")));
         assert!(!high_level.contains("share create"));
         let low_level = help
             .split_once(low_title)
@@ -44,7 +47,11 @@ fn adrive_root_help_lists_namespaces_under_their_command_layers() {
         assert!(low_level
             .lines()
             .any(|line| line.trim_start().starts_with("chunk ")));
+        assert!(low_level
+            .lines()
+            .any(|line| line.trim_start().starts_with("favorite ")));
         assert!(!low_level.contains("chunk search"));
+        assert!(!low_level.contains("favorite add"));
         assert!(!help.contains("Document Chunks:") && !help.contains("Share Links:"));
         assert!(!help.contains("文档片段:") && !help.contains("分享链接:"));
     }
@@ -59,10 +66,21 @@ fn adrive_root_describe_reports_layers_instead_of_business_topics() {
         document["data"]["implemented_layers"],
         serde_json::json!(["high_level", "low_level", "utilities"])
     );
+    assert!(document["data"]["description"]
+        .as_str()
+        .unwrap()
+        .contains("Favorite"));
     let groups = document["data"]["groups"].as_array().unwrap();
-    assert!(groups
+    let low_level_group = groups
         .iter()
-        .any(|group| group["name"] == "low_level" && group["command"] == "ve-adrive chunk"));
+        .find(|group| group["name"] == "low_level")
+        .expect("low_level group");
+    assert_eq!(low_level_group["command"], "ve-adrive");
+    let low_desc = low_level_group["description"].as_str().unwrap();
+    assert!(
+        low_desc.contains("File") && low_desc.contains("Chunk") && low_desc.contains("Favorite"),
+        "unexpected low_level description: {low_desc}"
+    );
     assert!(!groups.iter().any(|group| group["name"] == "share"));
 }
 

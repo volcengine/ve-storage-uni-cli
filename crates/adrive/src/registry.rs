@@ -1250,7 +1250,8 @@ pub const CAPABILITIES: &[CapabilityRow] = &[
         risk_level: "low",
         destructive: false,
         supports_force: false,
-        supports_dry_run: true,
+        // [Review Fix #21] Capability discovery ignores dry-run; keep registry metadata aligned with help and schemas.
+        supports_dry_run: false,
         api_actions: &[],
         parameters: &[],
         examples: &["ve-adrive-cli capabilities --view full"],
@@ -1349,7 +1350,8 @@ pub const CAPABILITIES: &[CapabilityRow] = &[
         risk_level: "low",
         destructive: false,
         supports_force: false,
-        supports_dry_run: false,
+        // [Review Fix #20] Doctor now offers an offline metadata preview before authentication or network checks.
+        supports_dry_run: true,
         api_actions: &[],
         parameters: &[],
         examples: &["ve-adrive-cli doctor --check principles"],
@@ -1378,6 +1380,20 @@ pub const CAPABILITIES: &[CapabilityRow] = &[
             "ve login",
         ],
     },
+    // [Review Fix #9] Append assistant utilities so existing discovery and Skill ordering stays stable.
+    CapabilityRow {
+        command: "ve-adrive ask", domain: "ask", group: "Capabilities / Utilities", layer: "utility",
+        description: "Experimental storage CLI recommendations (never executes commands)", risk_level: "low", destructive: false,
+        supports_force: false, supports_dry_run: true, api_actions: &[],
+        parameters: &[RegistryParameter { name: "question", required: false, description: "One storage CLI question, up to 8192 bytes" }], examples: &["ve-adrive-cli ask '如何上传文件？'"],
+    },
+    // [Review Fix #10] Assistant OAuth is separate from legacy ADrive auth metadata.
+    CapabilityRow {
+        command: "ve-adrive ask auth", domain: "ask", group: "Capabilities / Utilities", layer: "utility",
+        description: "Manage Doubao OAuth: ask auth login/status/logout", risk_level: "low", destructive: false,
+        supports_force: false, supports_dry_run: true, api_actions: &[], parameters: &[],
+        examples: &["ve-adrive-cli ask auth login --no-browser"],
+    },
 ];
 
 pub fn capabilities() -> &'static [CapabilityRow] {
@@ -1388,6 +1404,7 @@ pub fn capabilities() -> &'static [CapabilityRow] {
             .chain(crate::share_registry::SHARE_CAPABILITIES)
             .chain(crate::file_metadata::CAPABILITIES)
             .chain(crate::chunk_metadata::CAPABILITIES)
+            .chain(crate::favorite_metadata::CAPABILITIES)
             .cloned()
             .collect()
     })
@@ -1406,10 +1423,11 @@ pub fn command_domains() -> Vec<&'static str> {
 
 /// Map a command to its business skill domain, mirroring the TOS taxonomy.
 ///
-/// ADrive exposes high-level workflows, low-level Chunk APIs and utilities:
+/// ADrive exposes high-level workflows, low-level resource APIs and utilities:
 ///   - `adrive-transfer` high-level data movement (cp/mv/sync/ls/...)
 ///   - `adrive-file`     low-level core file APIs (set-meta)
 ///   - `adrive-chunk`    low-level document chunk search and read APIs
+///   - `adrive-favorite` low-level user favorite management and search APIs
 ///   - `adrive-shared`   cross-cutting tooling (config/api/serve/skill/...)
 ///   - `adrive-admin`    operational helpers (doctor/capabilities)
 ///
@@ -1424,6 +1442,9 @@ pub fn business_domain(command: &str) -> &'static str {
     }
     if layer == "low-level" && row.is_some_and(|row| row.domain == "file") {
         return "adrive-file";
+    }
+    if layer == "low-level" && row.is_some_and(|row| row.domain == "favorite") {
+        return "adrive-favorite";
     }
     if layer == "high-level" {
         return "adrive-transfer";

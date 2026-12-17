@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use super::{
     global_args::GlobalArgs,
+    help_scope::hidden_options,
     skill_guide::{auth_guide, command_guide},
 };
 
@@ -43,6 +44,18 @@ pub fn frontmatter(name: &str, description: &str) -> String {
 /// Panics only if the developer-defined clap command tree is invalid.
 pub fn command_tree<S: Subcommand>() -> Command {
     let mut root = S::augment_subcommands(GlobalArgs::augment_args(Command::new("cli")));
+    root.build();
+    root
+}
+
+/// Build the command tree for parser `S` augmented with additional top-level args `A`.
+///
+/// Used by products (such as ADrive) that expose product-scoped global auth flags
+/// outside `GlobalArgs`. Performs no IO.
+pub fn command_tree_with_args<S: Subcommand, A: Args>() -> Command {
+    let mut root = S::augment_subcommands(A::augment_args(GlobalArgs::augment_args(
+        Command::new("cli"),
+    )));
     root.build();
     root
 }
@@ -155,12 +168,24 @@ fn cli_reference(skill: &CommandSkill<'_>, root: &Command) -> String {
 fn argument_row(argument: &clap::Arg, skill: &CommandSkill<'_>) -> String {
     let syntax = argument_syntax(argument);
     let description = argument_description(argument, skill);
-    let choices = argument
-        .get_possible_values()
-        .iter()
-        .map(|value| value.get_name().to_string())
-        .collect::<Vec<_>>()
-        .join(", ");
+    let schema_choices = argument_schema(argument, skill)
+        .and_then(|schema| schema["enum"].as_array())
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+        .filter(|text| !text.is_empty());
+    let choices = schema_choices.unwrap_or_else(|| {
+        argument
+            .get_possible_values()
+            .iter()
+            .map(|value| value.get_name().to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    });
     let defaults = argument
         .get_default_values()
         .iter()
@@ -199,6 +224,17 @@ fn is_visible_argument(argument: &clap::Arg, skill: &CommandSkill<'_>) -> bool {
     if argument.is_hide_set() {
         return false;
     }
+    let mut parts = skill.command.split_whitespace();
+    let surface = parts.next().unwrap_or("");
+    let commands: Vec<&str> = parts.collect();
+    let hidden = hidden_options(surface, &commands);
+    if argument.get_long().is_some_and(|long| {
+        hidden
+            .iter()
+            .any(|option| option.strip_prefix("--") == Some(long))
+    }) {
+        return false;
+    }
     match argument.get_id().as_str() {
         // [Review Fix #Skill7] ByteTOS reuses CpArgs but rejects storage-class;
         // match the public help surface rather than advertising a rejected flag.
@@ -207,6 +243,14 @@ fn is_visible_argument(argument: &clap::Arg, skill: &CommandSkill<'_>) -> bool {
         "control_endpoint" | "account_id" => skill.command.starts_with("ve-tos "),
         _ => true,
     }
+}
+
+fn argument_schema<'a>(argument: &clap::Arg, skill: &'a CommandSkill<'_>) -> Option<&'a Value> {
+    // [Review Fix #Skill5] Registries use both dashed CLI names and Rust IDs.
+    let properties = &skill.schema["properties"];
+    properties
+        .get(argument.get_id().as_str())
+        .or_else(|| argument.get_long().and_then(|long| properties.get(long)))
 }
 
 fn argument_syntax(argument: &clap::Arg) -> String {
@@ -222,12 +266,9 @@ fn argument_syntax(argument: &clap::Arg) -> String {
 }
 
 fn argument_description(argument: &clap::Arg, skill: &CommandSkill<'_>) -> String {
-    // [Review Fix #Skill5] Registries use both dashed CLI names and Rust IDs.
-    let properties = &skill.schema["properties"];
-    let schema = properties
-        .get(argument.get_id().as_str())
-        .or_else(|| argument.get_long().and_then(|long| properties.get(long)));
-    if let Some(description) = schema.and_then(|schema| schema["description"].as_str()) {
+    if let Some(description) = argument_schema(argument, skill)
+        .and_then(|schema| schema["description"].as_str())
+    {
         return description.to_string();
     }
     if skill.is_chinese {

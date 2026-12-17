@@ -107,6 +107,23 @@ const ADRIVE_DEFAULT_BATCH_REPORT_DIR: &str = "~/.tos/reports/ve-adrive";
 
 // Exact owner catalog: identifiers inside each full phrase remain unchanged.
 const ADRIVE_METADATA_TRANSLATIONS_ZH: &[(&str, &str)] = &[
+    // [Review Fix #6] Each product owns a separate exact catalog for Describe and Skill metadata.
+    ("Experimental storage CLI recommendations (never executes commands)", "实验性存储 CLI 问答与命令建议（不执行命令）"),
+    ("Manage Doubao OAuth: ask auth login/status/logout", "豆包授权管理：ask auth login/status/logout"),
+    ("One storage CLI question, up to 8192 bytes", "一个存储 CLI 问题，最多 8192 字节"),
+    ("Direct Doubao OAuth; storage credentials are not used", "直接使用豆包 OAuth；不使用存储凭证"),
+    ("Recommendations are never executed", "不执行建议的命令"),
+    ("Experimental one-shot storage CLI recommendations (never executes commands)", "实验性单次存储 CLI 问答与命令建议（不执行命令）"),
+    ("Manage the separate Doubao OAuth login", "管理独立的豆包 OAuth 登录"),
+    // [Review Fix #10] Localize the restored ask grammar in each owning catalog.
+    ("Explicit question, including the reserved word auth", "显式问题，也可询问保留字 auth"),
+    ("Question text placed directly after ask (quote it as one argument)", "直接放在 ask 后的问题文本（请将整个问题用引号括为一个参数）"),
+    (tos_core::ask::cli::ASK_HELP_OVERVIEW, "在 ask 后直接填写用引号括起的问题，获取命令建议。\n\n使用 ask auth 管理豆包登录。推荐的命令不会自动执行。"),
+    ("Authorize directly with Doubao using a loopback callback", "通过本机回调直接向豆包授权"),
+    ("Print the authorization URL without opening a browser", "打印授权链接，不打开浏览器"),
+    ("Inspect local expiry only; remote revocation is not checked", "仅查看本地有效期；不检查远端撤销状态"),
+    ("Remove locally saved Doubao tokens; does not revoke the remote grant", "移除本地保存的豆包令牌；不撤销远端授权"),
+    ("Login, inspect local status, or remove local credentials", "登录、查看本地状态或移除本地凭证"),
     (crate::cli::high_level::USERMETA_HELP, "用户元数据使用 key=value#key2=value2 或字符串值 JSON 对象。键仅接受 ASCII 字母、数字、连字符、下划线，忽略大小写，ids-* 为保留字段。空值会被存储，不表示删除。容量由服务端校验。cp 仅对本地上传文件生效，不修改目录标记，不支持远端源。"),
     ("Incrementally update file user metadata", "增量更新文件用户元数据"),
     ("Exact file URI: adrive://instance/space/path", "精确文件 URI：adrive://instance/space/path"),
@@ -135,6 +152,20 @@ const ADRIVE_METADATA_TRANSLATIONS_ZH: &[(&str, &str)] = &[
     ("Inclusive ordinal range START-END, at most 20 chunks", "片号闭区间 START-END，最多 20 片"),
     (crate::cli::chunk::CHUNK_HELP, "在一个 Space 内检索和读取已索引文档片段。需要当前 OAuth 用户和 file:read 权限；不切换身份或修改索引。空结果不代表索引就绪。--text 为检索文本；全局 --query 仍是 JMESPath 输出过滤器。"),
     (crate::cli::chunk::CHUNK_READ_HELP, "使用同一条命中的实例、Space、FilePath、ETag 和片号。--ordinals 与 --range 二选一（闭区间），最多 20 个非负片号。旧版本可能返回 404，请重新检索，不替换版本。ChunkTruncated 表示源文档未完整索引，扩读相邻片段不能恢复未索引内容。"),
+    ("Manage and search user favorites", "管理和检索当前用户的收藏"),
+    ("Add a file or folder to the current user's favorites", "将文件或目录加入当前用户的收藏"),
+    ("Remove a file or folder from the current user's favorites", "将文件或目录移出当前用户的收藏"),
+    ("Search or list the current user's favorites in one Space", "在单个 Space 内检索或列举当前用户的收藏"),
+    ("ADrive file or folder URI (adrive://instance/space/path; folders end with '/'); conflicts with explicit selectors", "ADrive 文件或目录 URI（adrive://instance/space/path；目录以 '/' 结尾）；不能与显式选择器混用"),
+    ("ADrive Space root URI (adrive://instance/space or adrive://instance/space/); conflicts with explicit selectors", "ADrive Space 根目录 URI（adrive://instance/space 或 adrive://instance/space/）；不能与显式选择器混用"),
+    ("ADrive authentication mode; favorite commands require oauth", "ADrive 鉴权模式；收藏命令仅支持 oauth"),
+    ("Relative path inside the Space (no leading '/'; folders must end with '/')", "Space 内的相对路径（不能以 '/' 开头；目录必须以 '/' 结尾）"),
+    ("Optional name substring filter; at most 100 Unicode characters after trimming", "可选名称子串过滤；去除首尾空白后最多 100 个 Unicode 字符"),
+    ("Maximum returned favorites per page, 1 through 100 (omit for server default 50)", "每页最多返回的收藏条数，范围 1～100（省略则使用服务端默认 50）"),
+    ("Opaque pagination marker returned by a previous search, passed back unchanged", "上次检索返回的不透明分页游标，需原样回填"),
+    (crate::cli::favorite::FAVORITE_HELP, "通过规范 V2 路由（/v2/favorite/add、/v2/favorite/remove、/v2/favorite/search）管理和检索当前 OAuth 用户在单个 Space 内的收藏。需要 --auth-mode oauth 和 file:preview 权限，不切换身份。add/remove 接受文件或目录目标（无前导 '/' 的相对路径，目录必须以 '/' 结尾）；search 仅接受 Space 根目录目标（adrive://instance/space 或 adrive://instance/space/）。HTTP 204 表示添加/取消收藏已受理，检索与 ListFiles 的可见性可能短暂延迟。取消收藏对不存在的文件、目录或收藏引用保持幂等，且不会删除源文件。"),
+    (crate::cli::favorite::FAVORITE_MODIFY_HELP, "使用规范 V2 路由（/v2/favorite/add、/v2/favorite/remove）。需要 --auth-mode oauth 和 file:preview 权限，不切换身份。目标必须指向 Space 内的文件或目录（无前导 '/' 的相对路径，目录必须以 '/' 结尾）。HTTP 204 表示操作已受理，检索与 ListFiles 的可见性可能短暂延迟。取消收藏对不存在的文件、目录或收藏引用保持幂等，且不会删除源文件。"),
+    (crate::cli::favorite::FAVORITE_SEARCH_HELP, "使用规范 V2 路由（/v2/favorite/search）。需要 --auth-mode oauth 和 file:preview 权限，不切换身份。目标必须指向 Space 根目录（adrive://instance/space 或 adrive://instance/space/）或显式指定 --instance 和 --space，不支持文件或子目录路径。按可选 --name 模糊检索（去除首尾空白后最多 100 个 Unicode 字符；省略或传入空白即列举全部）。全局 --query 仍是 JMESPath 输出过滤器，不会发送给服务端。省略 --limit 时沿用服务端默认 50；翻页需原样回填 --marker。权限过滤可能产生短页或空页但 next_marker 仍非空，应以 next_marker 为空判断结束。"),
     // [Review Fix #ShareTransferDocs2] Help rendering translates blank-line paragraphs independently.
     ("The OS resolves user-selected destination and checkpoint directory aliases before the CLI pins them; downloaded subpaths reject traversal, symlinks/reparse points and case/Unicode or file/directory collisions with Conflict (exit 9). Resume compares resolved roots and verifies completed local sizes/digests; changes fail with Conflict. No --path selects all shared roots; a single-file share is selected automatically, while folders require --recursive. Directory contents map like cp by default; --include-parent retains the selected directory name. Multiple roots with colliding contents fail safely; use --include-parent to preserve distinct root names instead of guessing new names. --include and --exclude match cp relative source paths. Default parallelism is 16 files, 4 directory listings and 4 ranges per file; --batch-concurrency, --list-concurrency and --multipart-concurrency override these positive values.", "操作系统先解析用户指定的目标目录及 checkpoint 目录别名，再固定实际根目录；下载子路径拒绝穿越、符号链接/reparse 点、大小写及 Unicode 或文件/目录冲突，返回 Conflict（退出码 9）。恢复时比较解析后的根目录，并验证已完成本地文件大小和摘要；变化时返回 Conflict。不传 --path 时选择全部分享根；单文件自动选中，目录需要 --recursive。默认与 cp 一样复制目录内容；--include-parent 保留选中目录名。整 Space 分享省略 --path 或使用 --path / 时选择整个 Space，且需要 --recursive；保留完整空间相对层级。Space 根没有 basename，因此 --include-parent 不增加包装目录；选中子目录时仍遵循 cp 布局。多个根目录的内容同名时安全拒绝；用 --include-parent 保留不同根目录名，不猜测重命名。--include 和 --exclude 按 cp 的源相对路径匹配。默认并发为 16 个文件、4 个目录列举和每文件 4 个 Range；--batch-concurrency、--list-concurrency 和 --multipart-concurrency 可用正整数覆盖。"),
     ("Overwrite defaults to force, matching cp. --force and legacy --overwrite select force; --no-clobber skips existing ordinary files, and --overwrite-strategy newer replaces only older destinations. Replacements publish only after verification. --checkpoint [FILE] enables recovery; a bare flag uses a stable task path under ~/.tos/checkpoints/ve-adrive, --checkpoint-dir overrides that directory, and FILE preserves the legacy explicit path. --resume uses the saved selection and policy, revalidates completed files and restores verified partial ranges. Keep selection, filters, layout and overwrite policy unchanged; old checkpoints with the directory-name layout need --include-parent. New remote files are not added during resume. Keep the checkpoint JSON together with its .completed/ completion-ledger directory and .parts/ directory when retaining or moving recovery state; completed entries in the main JSON are not updated after every file.", "覆盖策略默认 force，与 cp 一致。--force 和兼容的 --overwrite 选择 force；--no-clobber 跳过已有普通文件，--overwrite-strategy newer 仅替换较旧目标。校验完成后才发布替换文件。--checkpoint [FILE] 启用恢复；裸参数使用 ~/.tos/checkpoints/ve-adrive 下的稳定任务路径，--checkpoint-dir 覆盖目录，FILE 保留旧显式路径写法。--resume 使用保存的选择和策略，重新验证已完成文件，并恢复已验证的部分 Range。选择、过滤、目录布局和覆盖策略须保持一致；保留目录名布局的旧 checkpoint 需使用 --include-parent。恢复不加入新增远端文件。保存或迁移恢复状态时须同时保留 checkpoint JSON、.completed/ 增量账本目录和 .parts/ 目录；主 JSON 的 completed 不会逐文件实时更新。"),
@@ -410,8 +441,8 @@ const ADRIVE_METADATA_TRANSLATIONS_ZH: &[(&str, &str)] = &[
     ("execution stderr; auto-enabled on TTY, disabled by --no-progress or --quiet, forced by --progress", "执行进度输出到 stderr；TTY 上自动启用，--no-progress 或 --quiet 禁用，--progress 强制启用"),
     ("listing stderr; auto-enabled on TTY, disabled by --no-list-echo or --quiet, forced by --list-echo", "列举回显输出到 stderr；TTY 上自动启用，--no-list-echo 或 --quiet 禁用，--list-echo 强制启用"),
     ("stable task fingerprint plus atomic lock when the command supports checkpoint state", "命令支持 checkpoint 状态时使用稳定任务指纹和原子锁"),
-    ("Low-Level commands expose document Chunk APIs; raw API execution remains unimplemented", "低阶命令提供文档 Chunk API；原始 API 执行仍未实现"),
-    ("Document chunk API operations", "文档片段 API 操作"),
+    ("Low-Level commands expose File, document Chunk, and Favorite APIs; raw API execution remains unimplemented", "低阶命令提供文件、文档 Chunk 与收藏 API；原始 API 执行仍未实现"),
+    ("File, document Chunk, and Favorite API operations", "文件、文档片段与收藏 API 操作"),
     ("File management and share-link workflows with URI and flag targets", "支持 URI 和显式选择器的文件管理及分享工作流"),
     ("Quote ADrive paths that contain spaces or shell metacharacters: ve-adrive cp 'adrive://inst/space/path with space.txt' ./out.txt", "包含空格或 shell 元字符的 ADrive 路径需要加引号：ve-adrive cp 'adrive://inst/space/path with space.txt' ./out.txt"),
     ("JMESPath literals inside --query use backticks; keep the expression inside single quotes in POSIX shells.", "--query 内的 JMESPath 字面量使用反引号；在 POSIX shell 中请将表达式放在单引号内。"),
@@ -435,7 +466,7 @@ const ADRIVE_METADATA_TRANSLATIONS_ZH: &[(&str, &str)] = &[
     ("serve uses the same live registry data but does not read the exported Markdown skill directory", "serve 使用相同的 live registry 数据，但不读取导出的 Markdown Skill 目录"),
     // [Review Fix #ADriveZh5] Root/config/raw Describe and Skill usage prose
     // lives outside capability rows but must share the exact owner catalog.
-    ("ADrive CLI file workflows, share links, document Chunk APIs and agent utilities", "ADrive CLI 文件工作流、分享链接、文档 Chunk API 与 Agent 工具"),
+    ("ADrive CLI file workflows, share links, File/Chunk/Favorite APIs and agent utilities", "ADrive CLI 文件工作流、分享链接、文件/文档 Chunk/收藏 API 与 Agent 工具"),
     ("File management operations with adrive:// URI and flag targets", "使用 adrive:// URI 和 flags 目标的文件管理操作"),
     ("Discovery, configuration, diagnostics, completion, skill, API passthrough, and MCP utilities", "发现、配置、诊断、补全、Skill、API passthrough 和 MCP 工具"),
     ("Guarded ADrive utility API planning; direct raw execution is not implemented yet", "受保护的 ADrive 工具 API 规划；暂不支持直接执行原始 API"),
@@ -588,6 +619,20 @@ pub async fn handle_capabilities_command(
     global: &GlobalArgs,
     args: &CapabilitiesArgs,
 ) -> Result<i32, CliError> {
+    // [Review Fix #22] Describe returns this command's contract rather than a capability listing.
+    if global.describe {
+        let description =
+            describe_adrive_command_metadata("ve-adrive capabilities").ok_or_else(|| {
+                CliError::ValidationError(
+                    "no metadata registered for ve-adrive capabilities".into(),
+                )
+            })?;
+        output_envelope(
+            global,
+            &Envelope::success("ve-adrive capabilities", description),
+        )?;
+        return Ok(0);
+    }
     let rows = filtered_capabilities(args);
     let view = if args.view == "tree" {
         "full"
@@ -742,8 +787,8 @@ fn capability_group_rows(rows: &[CapabilityRow]) -> Vec<Value> {
         (
             "Low-Level Commands",
             "low-level",
-            "ve-adrive chunk",
-            "Document chunk API operations",
+            "ve-adrive",
+            "File, document Chunk, and Favorite API operations",
         ),
         (
             "Capabilities / Utilities",
@@ -1420,6 +1465,8 @@ fn skill_input_schema(row: &CapabilityRow) -> Value {
         }
         let mut schema = if row.command.starts_with("ve-adrive chunk ") {
             crate::chunk_metadata::parameter_schema(parameter.name)
+        } else if row.command.starts_with("ve-adrive favorite ") {
+            crate::favorite_metadata::parameter_schema(parameter.name)
         } else if row.command.starts_with("ve-adrive share ") {
             crate::share_metadata::parameter_schema(row.command, parameter.name)
         } else {
@@ -1435,7 +1482,19 @@ fn skill_input_schema(row: &CapabilityRow) -> Value {
         properties.insert("password".into(),json!({"type":"string","maxLength":4096,"writeOnly":true,"description":"Share password supplied through child stdin"}));
     }
     for (name, schema) in mcp_common_schema_properties() {
-        properties.entry(name.to_string()).or_insert(schema);
+        // [Review Fix #21] Advertise only applicable globals; legacy argument acceptance and forwarding remain compatible.
+        if tos_core::agent::help_scope::supports_global_option(row.command, name) {
+            let schema = if name == "auth_mode" && row.command.starts_with("ve-adrive favorite ") {
+                json!({
+                    "type": "string",
+                    "enum": ["oauth"],
+                    "description": "ADrive authentication mode; favorite commands require oauth"
+                })
+            } else {
+                schema
+            };
+            properties.entry(name.to_string()).or_insert(schema);
+        }
     }
     json!({
         "type": "object",
@@ -1531,6 +1590,8 @@ fn is_boolean_parameter(name: &str) -> bool {
     matches!(
         name,
         "password-stdin"
+            // [Review Fix #5] Keep Doubao login's clap switch boolean in registry/MCP descriptions.
+            | "no-browser"
             | "no-recursive"
             | "checkpoint"
             | "overwrite"
@@ -1666,7 +1727,10 @@ fn export_markdown_skills(
     }
 
     // [Review Fix #Skill6] Build parser metadata once rather than once per file.
-    let root = tos_core::agent::skill_markdown::command_tree::<crate::cli::ADriveCommand>();
+    let root = tos_core::agent::skill_markdown::command_tree_with_args::<
+        crate::cli::ADriveCommand,
+        crate::cli::ADriveAuthArgs,
+    >();
     let mut files = Vec::new();
     let skills = export_plan
         .iter()
@@ -1807,6 +1871,7 @@ fn command_skill_semantics_markdown(
 ) -> String {
     let Some(mut described) =
         crate::share_metadata::describe_share_command(&skill.internal_command)
+            .or_else(|| crate::favorite_metadata::describe(&skill.internal_command))
             .or_else(|| crate::chunk_metadata::describe(&skill.internal_command))
     else {
         return String::new();
@@ -1866,7 +1931,10 @@ mod share_export_tests {
 
     #[test]
     fn exported_share_skills_include_localized_describe_semantics() {
-        let root = tos_core::agent::skill_markdown::command_tree::<crate::cli::ADriveCommand>();
+        let root = tos_core::agent::skill_markdown::command_tree_with_args::<
+            crate::cli::ADriveCommand,
+            crate::cli::ADriveAuthArgs,
+        >();
         let shares = skill_definitions()
             .into_iter()
             .filter(|skill| skill.internal_command.starts_with("ve-adrive share "))
@@ -2169,9 +2237,10 @@ fn handle_adrive_credential_set(
     // `default.tos.access_key_id`; only bare ADrive keys default to ADrive.
     let section = credential_section_for_adrive_path(&segments)?;
     let credentials_path = global.credentials_path();
-    let mut credentials = CredentialsFile::load_from(&credentials_path)?;
-    credentials.set_aksk_field(profile_name, section, field, value)?;
-    credentials.save_to_path(&credentials_path)?;
+    // [Review Fix #CredentialTransaction4] Merge this field into the latest shared credential store while holding its transaction lock.
+    CredentialsFile::update(&credentials_path, |credentials| {
+        credentials.set_aksk_field(profile_name, section, field, value)
+    })?;
 
     let envelope = Envelope::success(
         "ve-adrive config set",
@@ -2499,6 +2568,9 @@ pub fn describe_adrive_command_metadata(command_path: &str) -> Option<Value> {
     if let Some(description) = crate::file_metadata::describe(command_path) {
         return Some(description);
     }
+    if let Some(description) = crate::favorite_metadata::describe(command_path) {
+        return Some(description);
+    }
     if let Some(description) = crate::chunk_metadata::describe(command_path) {
         return Some(description);
     }
@@ -2528,7 +2600,8 @@ pub fn describe_adrive_command_metadata(command_path: &str) -> Option<Value> {
         "layer": "meta",
         "description": describe_meta_command_description(command_path, row.description),
         "risk_level": row.risk_level,
-        "supports_dry_run": row.supports_dry_run,
+        // [Review Fix #21] The skill group includes export; listing alone does not consume dry-run.
+        "supports_dry_run": row.supports_dry_run && command_path != "ve-adrive skill list",
         "supports_pipe": false,
         "parameters": parameters,
         "scenario_routing": describe_meta_scenario_routing(command_path),
@@ -3051,6 +3124,8 @@ fn mcp_tool_entry(skill: SkillDefinition) -> tos_core::mcp::ToolEntry {
             | "ve-adrive share update"
             | "ve-adrive share download"
             | "ve-adrive share files"
+            | "ve-adrive favorite add"
+            | "ve-adrive favorite remove"
     );
     let description = render_template(&mcp_tool_description(&skill), "ve-adrive");
     let mut input_schema = skill.input_schema.clone();
@@ -3079,6 +3154,17 @@ fn mcp_tool_description(skill: &SkillDefinition) -> String {
             skill.description,
             crate::cli::chunk::CHUNK_HELP,
             crate::cli::chunk::CHUNK_READ_HELP
+        );
+    }
+    if skill.internal_command.starts_with("ve-adrive favorite ") {
+        let semantics = if skill.internal_command == "ve-adrive favorite search" {
+            crate::cli::favorite::FAVORITE_SEARCH_HELP
+        } else {
+            crate::cli::favorite::FAVORITE_MODIFY_HELP
+        };
+        return format!(
+            "Low-level user Favorite API. {} {}",
+            skill.description, semantics
         );
     }
     // [Review Fix #WholeSpaceMcp] Advertise the broader root scope before callers plan existing typed selectors.
@@ -3437,6 +3523,9 @@ fn validate_mcp_argument_names(
     if row.command.starts_with("ve-adrive file ") {
         crate::file_metadata::validate_mcp_arguments(row.command, arguments)?;
     }
+    if row.command.starts_with("ve-adrive favorite ") {
+        crate::favorite_metadata::validate_mcp_arguments(row.command, arguments)?;
+    }
     if row.command.starts_with("ve-adrive chunk ") {
         crate::chunk_metadata::validate_mcp_arguments(row.command, arguments)?;
     }
@@ -3542,7 +3631,7 @@ fn share_parameter_accepts(schema: &Value, value: &Value) -> bool {
 }
 
 fn is_positional_parameter(command: &str, name: &str) -> bool {
-    if command.starts_with("ve-adrive chunk ") {
+    if command.starts_with("ve-adrive chunk ") || command.starts_with("ve-adrive favorite ") {
         return name == "target";
     }
     if command.starts_with("ve-adrive share ") {
@@ -3737,6 +3826,20 @@ pub async fn handle_doctor_command(
     auth: &ADriveAuthArgs,
     args: &DoctorArgs,
 ) -> Result<i32, CliError> {
+    // [Review Fix #20] Metadata and previews must return before config, credential SDK inspection, or live probes.
+    if global.describe || global.dry_run {
+        let mut description =
+            describe_adrive_command_metadata("ve-adrive doctor").ok_or_else(|| {
+                CliError::ValidationError("no metadata registered for ve-adrive doctor".to_string())
+            })?;
+        if global.dry_run {
+            description["dry_run"] = json!(true);
+            description["executed"] = json!(false);
+            description["network_requests"] = json!(0);
+        }
+        output_envelope(global, &Envelope::success("ve-adrive doctor", description))?;
+        return Ok(0);
+    }
     let report = doctor_report(global, auth, args).await?;
     let envelope = Envelope::success("ve-adrive doctor", serde_json::to_value(&report).unwrap());
     output_envelope(global, &envelope)?;
@@ -4453,11 +4556,12 @@ fn principles_check() -> DoctorCheck {
 fn unimplemented_low_level_commands(rows: &[CapabilityRow]) -> Vec<&str> {
     rows.iter()
         .filter(|row| normalize_facet(row.layer) == "low_level")
-        // [Review Fix #HelpLayers] Permit implemented File and Chunk APIs while guarding unknown raw commands.
+        // [Review Fix #HelpLayers] Permit implemented File, Chunk, and Favorite APIs while guarding unknown raw commands.
         .filter(|row| {
             !crate::file_metadata::CAPABILITIES
                 .iter()
                 .chain(crate::chunk_metadata::CAPABILITIES)
+                .chain(crate::favorite_metadata::CAPABILITIES)
                 .any(|implemented| implemented.command == row.command)
         })
         .map(|row| row.command)
@@ -4514,6 +4618,121 @@ mod tests {
 
     use super::*;
     use std::collections::BTreeSet;
+
+    #[test]
+    fn scoped_global_schema_omits_unused_local_metadata_options() {
+        for command in [
+            "ve-adrive completion",
+            "ve-adrive capabilities",
+            "ve-adrive skill",
+        ] {
+            let schema = skill_input_schema(find_capability(command).unwrap());
+            let properties = schema["properties"].as_object().unwrap();
+            for name in [
+                "profile",
+                "config_path",
+                "credentials_path",
+                "auth_mode",
+                "region",
+                "endpoint",
+                "verbose",
+                "quiet",
+                "yes",
+            ] {
+                assert!(
+                    !properties.contains_key(name),
+                    "{command} advertises unused {name}"
+                );
+            }
+            assert!(properties.contains_key("execute"));
+            assert!(properties.contains_key("output"));
+        }
+        let completion = skill_input_schema(find_capability("ve-adrive completion").unwrap());
+        assert!(completion["properties"].get("dry_run").is_none());
+        assert_eq!(completion["required"], json!(["shell"]));
+        assert!(completion["properties"].get("shell").is_some());
+    }
+
+    #[test]
+    fn scoped_global_schema_preserves_mcp_forwarding_and_share_confirmation() {
+        let serve = skill_input_schema(find_capability("ve-adrive serve").unwrap());
+        for name in [
+            "profile",
+            "config_path",
+            "credentials_path",
+            "region",
+            "endpoint",
+            "dry_run",
+            "describe",
+            "verbose",
+            "quiet",
+            "yes",
+        ] {
+            assert!(serve["properties"].get(name).is_some(), "serve lost {name}");
+        }
+        assert!(serve["properties"].get("auth_mode").is_none());
+        let cancel = skill_input_schema(find_capability("ve-adrive share cancel").unwrap());
+        assert!(cancel["properties"].get("yes").is_some());
+        let create = skill_input_schema(find_capability("ve-adrive share create").unwrap());
+        assert!(create["properties"].get("yes").is_none());
+        assert!(create["properties"].get("auth_mode").is_some());
+        assert!(create["properties"].get("password").is_some());
+    }
+
+    #[test]
+    fn scoped_global_schema_keeps_legacy_argument_acceptance() {
+        let arguments =
+            json!({"shell":"bash", "profile":"legacy", "region":"legacy-region", "yes":true});
+        let argv = build_mcp_typed_argv(
+            &GlobalArgs::default(),
+            "ve-adrive completion",
+            arguments.as_object().unwrap(),
+        )
+        .unwrap();
+        assert!(argv.windows(2).any(|pair| pair == ["--profile", "legacy"]));
+        assert!(argv
+            .windows(2)
+            .any(|pair| pair == ["--region", "legacy-region"]));
+        assert!(argv.iter().any(|argument| argument == "--yes"));
+    }
+
+    #[test]
+    fn local_metadata_reports_dry_run_only_for_supported_actions() {
+        assert!(
+            !find_capability("ve-adrive capabilities")
+                .unwrap()
+                .supports_dry_run
+        );
+        let list = describe_adrive_command_metadata("ve-adrive skill list").unwrap();
+        let export = describe_adrive_command_metadata("ve-adrive skill export").unwrap();
+        let group = describe_adrive_command_metadata("ve-adrive skill").unwrap();
+        assert_eq!(list["supports_dry_run"], false);
+        assert_eq!(export["supports_dry_run"], true);
+        assert_eq!(group["supports_dry_run"], true);
+        let doctor = describe_adrive_command_metadata("ve-adrive doctor").unwrap();
+        assert_eq!(doctor["supports_dry_run"], true);
+    }
+
+    #[test]
+    fn ask_mcp_questions_already_use_the_explicit_question_option() {
+        for question in ["auth", "how to upload a file"] {
+            let arguments = json!({"question":question});
+            let argv = build_mcp_typed_argv(
+                &GlobalArgs::default(),
+                "ve-adrive ask",
+                arguments.as_object().unwrap(),
+            )
+            .unwrap();
+            assert!(argv.windows(2).any(|pair| pair == ["--question", question]));
+        }
+        let duplicate = json!({"question":"auth", "explicit_question":"other"});
+        assert!(build_mcp_typed_argv(
+            &GlobalArgs::default(),
+            "ve-adrive ask",
+            duplicate.as_object().unwrap()
+        )
+        .is_err());
+    }
 
     #[test]
     fn legacy_share_config_keys_canonicalize_only_the_adrive_namespace() {
@@ -5114,10 +5333,10 @@ mod tests {
             (
                 "ve-adrive",
                 json!({
-                    "description": "ADrive CLI file workflows, share links, document Chunk APIs and agent utilities",
+                    "description": "ADrive CLI file workflows, share links, File/Chunk/Favorite APIs and agent utilities",
                     "groups": [
                         {"description": "File management and share-link workflows with URI and flag targets"},
-                        {"description": "Document chunk API operations"},
+                        {"description": "File, document Chunk, and Favorite API operations"},
                         {"description": "Discovery, configuration, diagnostics, completion, skill, API passthrough, and MCP utilities"},
                     ],
                 }),
@@ -5277,6 +5496,7 @@ mod tests {
                         serde_json::to_value(description).expect("serialize Describe")
                     })
                     .or_else(|| crate::share_metadata::describe_share_command(row.command))
+                    .or_else(|| crate::favorite_metadata::describe(row.command))
                     .or_else(|| crate::file_metadata::describe(row.command))
                     .or_else(|| crate::chunk_metadata::describe(row.command))
                     .expect("resource registry command has Describe metadata");
@@ -5297,13 +5517,16 @@ mod tests {
             .iter()
             .find(|group| group["layer"] == "low_level")
             .unwrap();
-        assert_eq!(low_level["command_count"], 3);
+        assert_eq!(low_level["command_count"], 6);
         assert_eq!(
             low_level["commands"],
             json!([
                 "ve-adrive file set-meta",
                 "ve-adrive chunk search",
-                "ve-adrive chunk read"
+                "ve-adrive chunk read",
+                "ve-adrive favorite add",
+                "ve-adrive favorite remove",
+                "ve-adrive favorite search"
             ])
         );
         let high_level = groups
@@ -5314,13 +5537,23 @@ mod tests {
             .as_array()
             .unwrap()
             .contains(&json!("ve-adrive share create")));
+        assert!(!high_level["commands"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("ve-adrive favorite add")));
         assert!(high_level_semantics().get("chunk").is_none());
+        assert!(high_level_semantics().get("favorite").is_none());
         assert_eq!(principles_check().status, "passed");
         let skill = skill_definitions()
             .into_iter()
             .find(|skill| skill.internal_command == "ve-adrive chunk search")
             .unwrap();
         assert_eq!(skill.domain, "adrive-chunk");
+        let favorite_skill = skill_definitions()
+            .into_iter()
+            .find(|skill| skill.internal_command == "ve-adrive favorite add")
+            .unwrap();
+        assert_eq!(favorite_skill.domain, "adrive-favorite");
     }
 
     #[test]
@@ -5720,5 +5953,9 @@ mod command_display_metadata_tests {
         );
         assert_eq!(document["examples"][0], "ve-adrive ls | ve-adrive cat");
         assert_eq!(document["script"], "ve-adrive doctor");
+    }
+    #[test]
+    fn doubao_no_browser_metadata_is_a_boolean_flag() {
+        assert_eq!(super::parameter_schema_type("no-browser"), "boolean");
     }
 }

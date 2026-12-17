@@ -16,6 +16,10 @@
 
 #![recursion_limit = "256"]
 
+mod ask;
+#[cfg(test)]
+mod ask_parser_tests;
+
 use clap::{error::ErrorKind as ClapErrorKind, Parser, Subcommand};
 use std::{fmt::Write as _, sync::OnceLock};
 use tos_core::agent::global_args::GlobalArgs;
@@ -534,6 +538,19 @@ const HELP_TRANSLATIONS_ZH: &[(&str, &str)] = &[
     ("User metadata: key=value#key2=value2 or a JSON object of strings", "用户元数据：key=value#key2=value2 或字符串值 JSON 对象"),
     (ve_adrive_cli::cli::high_level::GROUP_SPACE_LISTING_HELP, "OAuth Space 集合：user（默认）或 group。OAuth group 列举将 RootSpace 合入 data.spaces，按 SpaceID 去重并置顶；每行增加 is_root，root 计入 --max-keys；一旦通过 RootSpace 识别，沿 CLI 续页游标翻页时只返回一次，包括 --max-keys 1。若 RootSpace 首次出现前，同 ID 已在此前逻辑页作为普通 Space 返回，无法追溯重分类。未返回 RootSpace 时正常列举其他 Space。JSON/YAML/XML 保留真实 owner_type；未使用 --query 的 table/CSV/Markdown 将 root 行的 owner_type 显示为小写 root，普通行保持原值。data.root_space 保留兼容，统计与清单仅使用合并去重后的 data.spaces，不要另加 root。CLI group 游标记录 root 已返回状态、服务端 marker 和部分页重放位置；游标不含凭据，必须原样用于同一 Instance 和 owner 集合，不可解析、拼接、修改或跨集合复用。仍接受旧 raw 服务 marker；新分页请使用 CLI 返回的 data.next_marker。列举不是快照；其他鉴权模式、user 集合和 AK/SK 分页保持原行为。"),
     ("File core APIs", "文件核心 API"),
+    ("Manage and search user favorites", "管理和检索当前用户的收藏"),
+    ("Add a file or folder to the current user's favorites", "将文件或目录加入当前用户的收藏"),
+    ("Remove a file or folder from the current user's favorites", "将文件或目录移出当前用户的收藏"),
+    ("Search or list the current user's favorites in one Space", "在单个 Space 内检索或列举当前用户的收藏"),
+    ("ADrive file or folder URI (adrive://instance/space/path; folders end with '/'); conflicts with explicit selectors", "ADrive 文件或目录 URI（adrive://instance/space/path；目录以 '/' 结尾）；不能与显式选择器混用"),
+    ("ADrive Space root URI (adrive://instance/space or adrive://instance/space/); conflicts with explicit selectors", "ADrive Space 根目录 URI（adrive://instance/space 或 adrive://instance/space/）；不能与显式选择器混用"),
+    ("Relative path inside the Space (no leading '/'; folders must end with '/')", "Space 内的相对路径（不能以 '/' 开头；目录必须以 '/' 结尾）"),
+    ("Optional name substring filter; at most 100 Unicode characters after trimming", "可选名称子串过滤；去除首尾空白后最多 100 个 Unicode 字符"),
+    ("Maximum returned favorites per page, 1 through 100 (omit for server default 50)", "每页最多返回的收藏条数，范围 1～100（省略则使用服务端默认 50）"),
+    ("Opaque pagination marker returned by a previous search, passed back unchanged", "上次检索返回的不透明分页游标，需原样回填"),
+    (ve_adrive_cli::cli::favorite::FAVORITE_HELP, "通过规范 V2 路由（/v2/favorite/add、/v2/favorite/remove、/v2/favorite/search）管理和检索当前 OAuth 用户在单个 Space 内的收藏。需要 --auth-mode oauth 和 file:preview 权限，不切换身份。add/remove 接受文件或目录目标（无前导 '/' 的相对路径，目录必须以 '/' 结尾）；search 仅接受 Space 根目录目标（adrive://instance/space 或 adrive://instance/space/）。HTTP 204 表示添加/取消收藏已受理，检索与 ListFiles 的可见性可能短暂延迟。取消收藏对不存在的文件、目录或收藏引用保持幂等，且不会删除源文件。"),
+    (ve_adrive_cli::cli::favorite::FAVORITE_MODIFY_HELP, "使用规范 V2 路由（/v2/favorite/add、/v2/favorite/remove）。需要 --auth-mode oauth 和 file:preview 权限，不切换身份。目标必须指向 Space 内的文件或目录（无前导 '/' 的相对路径，目录必须以 '/' 结尾）。HTTP 204 表示操作已受理，检索与 ListFiles 的可见性可能短暂延迟。取消收藏对不存在的文件、目录或收藏引用保持幂等，且不会删除源文件。"),
+    (ve_adrive_cli::cli::favorite::FAVORITE_SEARCH_HELP, "使用规范 V2 路由（/v2/favorite/search）。需要 --auth-mode oauth 和 file:preview 权限，不切换身份。目标必须指向 Space 根目录（adrive://instance/space 或 adrive://instance/space/）或显式指定 --instance 和 --space，不支持文件或子目录路径。按可选 --name 模糊检索（去除首尾空白后最多 100 个 Unicode 字符；省略或传入空白即列举全部）。全局 --query 仍是 JMESPath 输出过滤器，不会发送给服务端。省略 --limit 时沿用服务端默认 50；翻页需原样回填 --marker。权限过滤可能产生短页或空页但 next_marker 仍非空，应以 next_marker 为空判断结束。"),
     ("Search and read document chunks", "检索和读取文档片段"),
     ("Search document chunks in a Space directory", "检索 Space 目录内的文档片段"),
     ("Read indexed chunks of one file version", "读取指定文件版本的已索引片段"),
@@ -2225,6 +2242,20 @@ const HELP_TRANSLATIONS_ZH: &[(&str, &str)] = &[
         "List TOS skill metadata or export Markdown SKILL.md files",
         "列出 TOS Skill 元数据或导出 Markdown SKILL.md 文件",
     ),
+    ("Experimental storage CLI recommendations (never executes commands)", "实验性存储 CLI 问答与命令建议（不执行命令）"),
+    ("Manage Doubao OAuth: ask auth login/status/logout", "豆包授权管理：ask auth login/status/logout"),
+    ("Manage the separate Doubao OAuth login", "管理独立的豆包 OAuth 登录"),
+    ("Experimental one-shot storage CLI recommendations (never executes commands)", "实验性单次存储 CLI 问答与命令建议（不执行命令）"),
+    // [Review Fix #4] New command/argument prose participates in the complete Chinese help audit.
+    ("Authorize directly with Doubao using a loopback callback", "通过本机回调直接向豆包授权"),
+    ("Inspect local expiry only; remote revocation is not checked", "仅查看本地有效期；不检查远端撤销状态"),
+    ("Print the authorization URL without opening a browser", "打印授权链接，不打开浏览器"),
+    ("Remove locally saved Doubao tokens; does not revoke the remote grant", "移除本地保存的豆包令牌；不撤销远端授权"),
+    // [Review Fix #10] Localize the restored ask grammar in each owning catalog.
+    ("Explicit question, including the reserved word auth", "显式问题，也可询问保留字 auth"),
+    ("Question text placed directly after ask (quote it as one argument)", "直接放在 ask 后的问题文本（请将整个问题用引号括为一个参数）"),
+    ("Put the quoted question directly after ask to get command recommendations.", "在 ask 后直接填写用引号括起的问题，获取命令建议。"),
+    ("Use ask auth to manage Doubao login. Recommended commands are never executed.", "使用 ask auth 管理豆包登录。推荐的命令不会自动执行。"),
     ("Environment diagnostics", "环境诊断"),
     ("Create a new bucket", "创建新 Bucket"),
     ("Get bucket metadata (HeadBucket)", "获取 Bucket 元数据（HeadBucket）"),
@@ -3207,6 +3238,10 @@ fn describe_language_for_canonical_dispatch(effective_args: &[String]) -> Option
     let language = requested_help_language(effective_args)?;
     let sanitized_args = args_without_help_language(effective_args);
     let parsed = Cli::try_parse_from(&sanitized_args).ok()?;
+    // [Review Fix #8] Typed assistant Describe owns its UUIDv7 preview, including localized prose.
+    if ask::Route::from_tool(&parsed.tool).is_some() {
+        return Some(language);
+    }
     let needs_canonical_dispatch = match parsed.tool {
         ToolCommand::TosCli {
             command: tos_cli::TosCliCommand::Api(_),
@@ -3453,6 +3488,7 @@ fn append_adrive_capability_group_zh(output: &mut String, title: &str, group: &s
         }
         let description = match root {
             "share" => "Manage and receive share links",
+            "favorite" => "Manage and search user favorites",
             "chunk" => "Search and read document chunks",
             _ => row.description,
         };
@@ -3838,6 +3874,12 @@ async fn run_with_args_and_zti_provider(
         Err(err) => handle_parse_error(&parser_args, err),
     };
 
+    if let Some(route) = ask::Route::from_tool(&cli.tool) {
+        let prefix = assistant_command_prefix(&cli.tool, effective_surface);
+        ask::dispatch(&cli.global, route, &prefix).await;
+        return;
+    }
+
     match cli.tool {
         ToolCommand::TosCli { auth, command } => {
             let global = bind_byte_tos_auth(
@@ -3855,6 +3897,17 @@ async fn run_with_args_and_zti_provider(
         ToolCommand::ADrive { auth, command } => {
             handle_adrive(cli.global, auth, command).await;
         }
+    }
+}
+
+fn assistant_command_prefix(tool: &ToolCommand, surface: InvocationSurface) -> String {
+    match (tool, surface) {
+        (ToolCommand::TosCli { .. }, InvocationSurface::BytedTosDirect) => "tos-cli".into(),
+        (ToolCommand::Tos { .. }, InvocationSurface::VeTosDirect) => "ve-tos-cli".into(),
+        (ToolCommand::ADrive { .. }, InvocationSurface::ADriveDirect) => "ve-adrive-cli".into(),
+        (ToolCommand::TosCli { .. }, _) => "ve-storage-uni-cli tos".into(),
+        (ToolCommand::Tos { .. }, _) => "ve-storage-uni-cli ve-tos".into(),
+        (ToolCommand::ADrive { .. }, _) => "ve-storage-uni-cli ve-adrive".into(),
     }
 }
 
@@ -4019,6 +4072,8 @@ fn help_uses_language_for_command_behavior(help: &str) -> bool {
 
 fn contextualized_help_text(effective_args: &[String], help: &str) -> String {
     use tos_core::agent::command_display::render_help_template;
+    let help = strip_command_global_help(effective_args, help);
+    let help = help.as_str();
     if is_byted_tos_invocation(effective_args) {
         let prefix =
             std::env::var(BYTED_TOS_EXAMPLE_PREFIX_ENV).unwrap_or_else(|_| "tos-cli".to_string());
@@ -4143,6 +4198,18 @@ fn strip_psm_global_help(help: &str) -> String {
     strip_clap_help_option_blocks(help, &["--psm", "--idc", "--cluster", "--addr-family"])
 }
 
+fn strip_command_global_help(effective_args: &[String], help: &str) -> String {
+    for tool in ["byted-tos", "ve-tos", "ve-adrive"] {
+        if let Some(position) = tool_position(effective_args, tool) {
+            let commands = recovered_command_tokens(&effective_args[position + 1..]);
+            let hidden =
+                tos_core::agent::help_scope::hidden_options(public_tool_name(tool), &commands);
+            return strip_clap_help_option_blocks(help, &hidden);
+        }
+    }
+    help.to_string()
+}
+
 fn strip_byted_tos_unsupported_help(help: &str) -> String {
     // [Review Fix #TOS-StorageHelp] Strip the whole clap option block so the
     // removed `--storage-class` flag cannot leave its description under the
@@ -4210,7 +4277,14 @@ fn strip_clap_help_option_blocks(help: &str, option_names: &[&str]) -> String {
             }
         }
 
-        if option_names.iter().any(|option| line.contains(option)) {
+        // [Review Fix #18] Match option headers, preserving examples and prose mentioning a flag.
+        let is_option_header = line.trim_start().starts_with('-');
+        if is_option_header
+            && line
+                .split_whitespace()
+                .take(2)
+                .any(|word| option_names.contains(&word.trim_end_matches(',')))
+        {
             is_skipping_block = true;
             continue;
         }
@@ -4257,10 +4331,30 @@ fn public_tos_example_command(command: &str) -> String {
     ve_tos_cli::registry::public_tos_command(command)
 }
 
+// [Review Fix #10] Invalid assistant syntax must not become a successful storage Describe.
+fn can_recover_storage_describe(effective_args: &[String], tool: &str) -> bool {
+    let Some(tool_position) = tool_position(effective_args, tool) else {
+        return false;
+    };
+    let arguments = &effective_args[tool_position + 1..];
+    let tokens = recovered_command_tokens(arguments);
+    match tokens.first().copied() {
+        Some("ask") => false,
+        Some("auth") => !arguments
+            .iter()
+            .take_while(|argument| argument.as_str() != "--")
+            .any(|argument| argument == "--provider" || argument.starts_with("--provider=")),
+        _ => true,
+    }
+}
+
 fn maybe_emit_byted_tos_describe_recovery(effective_args: &[String]) -> bool {
     if !has_flag(effective_args, "--describe")
         || tool_position(effective_args, "byted-tos").is_none()
     {
+        return false;
+    }
+    if !can_recover_storage_describe(effective_args, "byted-tos") {
         return false;
     }
     let _config_guard = EnvGuard::set(TOS_CONFIG_BINARY_ENV, "tos");
@@ -4319,6 +4413,9 @@ fn maybe_emit_byted_tos_describe_recovery(effective_args: &[String]) -> bool {
 fn maybe_emit_tos_describe_recovery(effective_args: &[String]) -> bool {
     if !has_flag(effective_args, "--describe") || tool_position(effective_args, "ve-tos").is_none()
     {
+        return false;
+    }
+    if !can_recover_storage_describe(effective_args, "ve-tos") {
         return false;
     }
     let _config_guard = EnvGuard::set(TOS_CONFIG_BINARY_ENV, "ve-tos");
@@ -4380,13 +4477,16 @@ fn maybe_emit_adrive_describe_recovery(effective_args: &[String]) -> bool {
     {
         return false;
     }
+    if !can_recover_storage_describe(effective_args, "ve-adrive") {
+        return false;
+    }
     let global = recovered_global_args(effective_args);
     let command = recovered_command_path(effective_args, "ve-adrive");
     let mut data = if command == "ve-adrive" {
         serde_json::json!({
             "tool": "ve-adrive",
             "version": ve_adrive_cli::CLI_VERSION,
-            "description": "ADrive CLI file workflows, share links, document Chunk APIs and agent utilities",
+            "description": "ADrive CLI file workflows, share links, File/Chunk/Favorite APIs and agent utilities",
             "uri_format": "adrive://instance/space/folder/file",
             "implemented_layers": ["high_level", "low_level", "utilities"],
             "unimplemented_layers": ["raw_api_execution"],
@@ -4398,8 +4498,8 @@ fn maybe_emit_adrive_describe_recovery(effective_args: &[String]) -> bool {
                 },
                 {
                     "name": "low_level",
-                    "command": "ve-adrive chunk",
-                    "description": "Document chunk API operations"
+                    "command": "ve-adrive",
+                    "description": "File, document Chunk, and Favorite API operations"
                 },
                 {
                     "name": "utilities",
@@ -4862,6 +4962,7 @@ fn recovered_global_args(effective_args: &[String]) -> GlobalArgs {
     global
 }
 
+// [Review Fix #12] Help normalization must preserve the explicit question value.
 fn flag_takes_value(flag: &str) -> bool {
     matches!(
         flag,
@@ -4869,6 +4970,7 @@ fn flag_takes_value(flag: &str) -> bool {
             | "--auth-mode"
             | "-o"
             | "--query"
+            | "--question"
             | "--profile"
             | "-P"
             | "--config-path"
@@ -5174,6 +5276,9 @@ async fn handle_byted_tos_inner(
     command: tos_cli::TosCliCommand,
 ) -> Result<i32, tos_core::agent::error::CliError> {
     match command {
+        tos_cli::TosCliCommand::Ask(_) => Err(tos_core::agent::error::CliError::ValidationError(
+            "assistant command requires the CLI dispatcher".into(),
+        )),
         tos_cli::TosCliCommand::Cp(args) => {
             tos_cli::handler::high_level::handle_high_level_command(
                 global,
@@ -5387,6 +5492,9 @@ async fn handle_tos_inner(
     let command = command.as_ref().expect("checked above");
 
     match command {
+        ve_tos_cli::TosCommand::Ask(_) => Err(tos_core::agent::error::CliError::ValidationError(
+            "assistant command requires the CLI dispatcher".into(),
+        )),
         ve_tos_cli::TosCommand::Bucket(cmd) => {
             ve_tos_cli::handler::bucket::handle_bucket_command(global, &cmd.action).await
         }
@@ -5797,6 +5905,11 @@ async fn handle_adrive_inner(
     command: &ve_adrive_cli::ADriveCommand,
 ) -> Result<i32, tos_core::agent::error::CliError> {
     match command {
+        ve_adrive_cli::ADriveCommand::Ask(_) => {
+            Err(tos_core::agent::error::CliError::ValidationError(
+                "assistant command requires the CLI dispatcher".into(),
+            ))
+        }
         ve_adrive_cli::ADriveCommand::File(group) => {
             ve_adrive_cli::handler::file::handle_file_command(global, auth, group).await
         }
@@ -5821,6 +5934,9 @@ async fn handle_adrive_inner(
         }
         ve_adrive_cli::ADriveCommand::Share(group) => {
             ve_adrive_cli::handler::share::handle_share_command(global, auth, group).await
+        }
+        ve_adrive_cli::ADriveCommand::Favorite(group) => {
+            ve_adrive_cli::handler::favorite::handle_favorite_command(global, auth, group).await
         }
         ve_adrive_cli::ADriveCommand::Capabilities(args) => {
             ve_adrive_cli::handler::meta::handle_capabilities_command(global, args).await

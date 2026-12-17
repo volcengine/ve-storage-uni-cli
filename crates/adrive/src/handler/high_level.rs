@@ -11240,7 +11240,7 @@ fn high_level_scenario_routing(command: &str) -> HashMap<String, String> {
     );
     routing.insert(
         "low_level_boundary".to_string(),
-        "Low-Level commands expose document Chunk APIs; raw API execution remains unimplemented"
+        "Low-Level commands expose File, document Chunk, and Favorite APIs; raw API execution remains unimplemented"
             .to_string(),
     );
     // [Review Fix #RebaseADriveDescribe] Rebase dropped ADrive/TOS describe
